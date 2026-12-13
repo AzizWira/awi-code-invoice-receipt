@@ -1,0 +1,291 @@
+import { openUpload, webp } from './testimonial-images.js?v=2';
+
+document.querySelectorAll('[data-testimonial-editor]').forEach(form => {
+  const file = form.querySelector('[data-photo-input]');
+  const tools = form.querySelector('[data-photo-tools]');
+  const existing = form.querySelector('[data-photo-existing]');
+  const load = form.querySelector('[data-photo-load]');
+  const help = form.querySelector('[data-photo-help]');
+  const message = form.querySelector('[data-editor-message]');
+  const save = form.querySelector('[type=submit]');
+  const crop = form.querySelector('[data-photo-crop]');
+  const undo = form.querySelector('[data-photo-undo]');
+  const drawing = form.querySelector('canvas');
+  const view = drawing.getContext('2d', { alpha: false });
+  const photo = document.createElement('canvas');
+  const surface = photo.getContext('2d', { alpha: false });
+  const history = [];
+  const instructions = {
+    crop: 'Tarik area yang ingin dipertahankan, lalu klik Terapkan potongan.',
+    pen: 'Coret bagian sensitif dengan garis hitam tebal.',
+    blur: 'Tarik kotak pada bagian yang ingin dikaburkan.',
+    cover: 'Tarik kotak untuk menutup data sensitif sepenuhnya.',
+  };
+  let editMode = 'crop';
+  let drag = null;
+  let selection = null;
+  let imageLoaded = false;
+  let uploadNeeded = false;
+  let busy = false;
+
+  form.querySelectorAll('[data-copy]').forEach(box => {
+    const custom = form.querySelector('[data-custom="' + box.dataset.copy + '"]');
+    const source = form.querySelector('[data-source="' + box.dataset.copy + '"]');
+    const toggle = () => {
+      custom.hidden = box.checked;
+      custom.querySelector('input, textarea').disabled = box.checked;
+      source.hidden = !box.checked;
+    };
+    box.addEventListener('change', toggle);
+    toggle();
+  });
+
+  function status(text = '') {
+    message.textContent = text;
+    message.hidden = !text;
+  }
+
+  function render() {
+    if (drawing.width !== photo.width || drawing.height !== photo.height) {
+      drawing.width = photo.width;
+      drawing.height = photo.height;
+    }
+    view.drawImage(photo, 0, 0);
+    if (selection) {
+      const { x, y, width, height } = selection;
+      if (editMode === 'crop') {
+        view.fillStyle = 'rgba(0, 0, 0, 0.56)';
+        view.fillRect(0, 0, drawing.width, y);
+        view.fillRect(0, y + height, drawing.width, drawing.height - y - height);
+        view.fillRect(0, y, x, height);
+        view.fillRect(x + width, y, drawing.width - x - width, height);
+      }
+      view.strokeStyle = '#fff';
+      view.lineWidth = Math.max(2, drawing.width / 160);
+      view.setLineDash([view.lineWidth * 2, view.lineWidth]);
+      view.strokeRect(x, y, width, height);
+      view.setLineDash([]);
+    }
+    crop.disabled = editMode !== 'crop' || !selection || selection.width < 20 || selection.height < 20 || !!drag;
+    undo.disabled = !history.length || !!drag;
+  }
+
+  function remember() {
+    const previous = document.createElement('canvas');
+    previous.width = photo.width;
+    previous.height = photo.height;
+    previous.getContext('2d').drawImage(photo, 0, 0);
+    history.push({ previous, uploadNeeded });
+    if (history.length > 7) history.shift();
+  }
+
+  function restore() {
+    const { previous, uploadNeeded: dirty } = history.pop();
+    photo.width = previous.width;
+    photo.height = previous.height;
+    surface.drawImage(previous, 0, 0);
+    uploadNeeded = dirty;
+    selection = null;
+    render();
+  }
+
+  async function openImage(source, needsUpload) {
+    status();
+    busy = true;
+    save.disabled = true;
+    try {
+      const image = await source();
+      const scale = Math.min(1, 1800 / Math.max(image.naturalWidth, image.naturalHeight));
+      const width = Math.round(image.naturalWidth * scale);
+      const height = Math.round(image.naturalHeight * scale);
+      if (width < 20 || height < 20) throw new Error('Foto terlalu kecil setelah disesuaikan.');
+      photo.width = width;
+      photo.height = height;
+      surface.fillStyle = '#fff';
+      surface.fillRect(0, 0, width, height);
+      surface.drawImage(image, 0, 0, width, height);
+      history.length = 0;
+      selection = null;
+      uploadNeeded = needsUpload;
+      imageLoaded = true;
+      tools.hidden = false;
+      if (existing) existing.hidden = true;
+      if (load) load.hidden = true;
+      render();
+    } catch (error) {
+      status(error instanceof Error ? error.message : 'Foto tidak dapat dibuka.');
+    } finally {
+      busy = false;
+      save.disabled = false;
+    }
+  }
+
+  file.addEventListener('change', async () => {
+    const selected = file.files[0];
+    file.value = '';
+    if (!selected || busy) return;
+    await openImage(() => openUpload(selected, form), true);
+  });
+
+  load?.addEventListener('click', () => {
+    if (!busy) openImage(async () => {
+      const image = new Image();
+      image.src = form.dataset.existingPhoto;
+      await image.decode();
+      return image;
+    }, false);
+  });
+
+  tools.querySelectorAll('[data-tool]').forEach(button => button.addEventListener('click', () => {
+    if (drag) return;
+    editMode = button.dataset.tool;
+    tools.querySelectorAll('[data-tool]').forEach(option => option.setAttribute('aria-pressed', option === button));
+    selection = null;
+    help.textContent = instructions[editMode];
+    render();
+  }));
+
+  function position(event) {
+    const bounds = drawing.getBoundingClientRect();
+    return {
+      x: Math.round(Math.max(0, Math.min(photo.width, (event.clientX - bounds.left) * photo.width / bounds.width))),
+      y: Math.round(Math.max(0, Math.min(photo.height, (event.clientY - bounds.top) * photo.height / bounds.height))),
+    };
+  }
+
+  function line(from, to) {
+    surface.strokeStyle = '#101012';
+    surface.lineWidth = Math.max(12, Math.round(photo.width * 0.029));
+    surface.lineCap = 'round';
+    surface.beginPath();
+    surface.moveTo(from.x, from.y);
+    surface.lineTo(to.x + (from.x === to.x && from.y === to.y ? 0.01 : 0), to.y);
+    surface.stroke();
+  }
+
+  drawing.addEventListener('pointerdown', event => {
+    if (busy || !imageLoaded || drag || event.button !== 0) return;
+    drawing.setPointerCapture(event.pointerId);
+    const point = position(event);
+    drag = { id: event.pointerId, start: point, last: point };
+    selection = null;
+    if (editMode === 'pen') {
+      remember();
+      line(point, point);
+    }
+    render();
+  });
+
+  function move(event) {
+    const point = position(event);
+    if (editMode === 'pen') {
+      line(drag.last, point);
+    } else {
+      selection = {
+        x: Math.min(point.x, drag.start.x),
+        y: Math.min(point.y, drag.start.y),
+        width: Math.abs(point.x - drag.start.x),
+        height: Math.abs(point.y - drag.start.y),
+      };
+    }
+    drag.last = point;
+  }
+
+  drawing.addEventListener('pointermove', event => {
+    if (drag?.id !== event.pointerId) return;
+    move(event);
+    render();
+  });
+
+  drawing.addEventListener('pointerup', event => {
+    if (drag?.id !== event.pointerId) return;
+    move(event);
+    drag = null;
+    if (editMode === 'pen') uploadNeeded = true;
+    if (editMode === 'blur' || editMode === 'cover') {
+      const { x, y, width, height } = selection;
+      if (width > 4 && height > 4) {
+        remember();
+        if (editMode === 'cover') {
+          surface.fillStyle = '#101012';
+          surface.fillRect(x, y, width, height);
+        } else {
+          const reduced = document.createElement('canvas');
+          reduced.width = Math.max(1, Math.round(width / 28));
+          reduced.height = Math.max(1, Math.round(height / 28));
+          reduced.getContext('2d').drawImage(photo, x, y, width, height, 0, 0, reduced.width, reduced.height);
+          surface.imageSmoothingEnabled = true;
+          surface.drawImage(reduced, x, y, width, height);
+        }
+        uploadNeeded = true;
+      }
+      selection = null;
+    }
+    render();
+  });
+
+  drawing.addEventListener('pointercancel', event => {
+    if (drag?.id !== event.pointerId) return;
+    drag = null;
+    selection = null;
+    if (editMode === 'pen') restore();
+    render();
+  });
+
+  crop.addEventListener('click', () => {
+    if (!selection || crop.disabled) return;
+    const { x, y, width, height } = selection;
+    remember();
+    const previous = history.at(-1).previous;
+    photo.width = width;
+    photo.height = height;
+    surface.drawImage(previous, x, y, width, height, 0, 0, width, height);
+    selection = null;
+    uploadNeeded = true;
+    render();
+  });
+
+  undo.addEventListener('click', restore);
+
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (busy || drag) return;
+    status();
+    if (selection && editMode === 'crop' && !crop.disabled) {
+      status('Terapkan potongan sebelum menyimpan atau pilih alat lain untuk membatalkannya.');
+      return;
+    }
+    if (!imageLoaded && !form.dataset.existingPhoto) {
+      status('Pilih foto testimoni terlebih dahulu.');
+      file.focus();
+      return;
+    }
+
+    busy = true;
+    save.disabled = true;
+    let navigating = false;
+    try {
+      const payload = new FormData(form);
+      form.querySelectorAll('[data-copy]').forEach(box => payload.set(box.name, box.checked ? '1' : '0'));
+      payload.set('show_watermark', form.elements.show_watermark.checked ? '1' : '0');
+      if (uploadNeeded) {
+        payload.set('photo', await webp(photo), 'testimoni.webp');
+      }
+      const response = await fetch(form.action, { method: 'POST', body: payload, headers: { Accept: 'application/json' } });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result.redirect) {
+        const validation = Object.values(result.errors || {}).flat().join(' ');
+        throw new Error(validation || (response.status === 419 ? 'Sesi berakhir. Muat ulang halaman dan masuk kembali.' : 'Testimoni gagal disimpan. Silakan coba lagi.'));
+      }
+      navigating = true;
+      location.assign(result.redirect);
+    } catch (error) {
+      status(error instanceof Error ? error.message : 'Testimoni gagal disimpan. Silakan coba lagi.');
+    } finally {
+      busy = false;
+      save.disabled = navigating;
+    }
+  });
+
+  save.disabled = false;
+});

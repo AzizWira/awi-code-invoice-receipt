@@ -85,7 +85,7 @@ class TransactionController extends Controller
                 'description' => $validated['description'] ?? null,
                 'transaction_date' => $validated['transaction_date'],
                 'work_status' => $status === 'final' ? 'selesai' : $validated['work_status'],
-                'progress_percent' => $status === 'final' ? 100 : $validated['progress_percent'],
+                'progress_percent' => $status === 'final' || $validated['work_status'] === 'selesai' ? 100 : $validated['progress_percent'],
                 'discount_type' => $validated['discount_type'] ?? null,
                 'discount_value' => $validated['discount_value'] ?? 0,
                 'transaction_status' => $status,
@@ -103,7 +103,8 @@ class TransactionController extends Controller
 
     public function show(Transaction $transaction)
     {
-        $transaction->load(['customer','serviceType','items','payments','documents']);
+        $transaction->load(['customer','serviceType','items','payments','documents'])
+            ->loadCount('testimonials');
         $logs = \App\Models\ActivityLog::query()
             ->where('subject_type', Transaction::class)->where('subject_id',$transaction->id)
             ->latest()->limit(15)->get();
@@ -142,6 +143,7 @@ class TransactionController extends Controller
             [$serviceTypeId, $customServiceType] = $this->resolveServiceType($request,$validated);
             $intent = $request->input('intent', $transaction->transaction_status === 'final' ? 'final' : 'draft');
             $status = $intent === 'final' ? 'final' : 'draft';
+            $finalizing = $status === 'final' && !$transaction->isFinal();
 
             $transaction->update([
                 'customer_id'=>$validated['customer_id'],
@@ -150,8 +152,8 @@ class TransactionController extends Controller
                 'project_name'=>$validated['project_name'],
                 'description'=>$validated['description'] ?? null,
                 'transaction_date'=>$validated['transaction_date'],
-                'work_status'=>$status === 'final' ? 'selesai' : $validated['work_status'],
-                'progress_percent'=>$status === 'final' ? 100 : $validated['progress_percent'],
+                'work_status'=>$finalizing ? 'selesai' : $validated['work_status'],
+                'progress_percent'=>$finalizing || $validated['work_status'] === 'selesai' ? 100 : $validated['progress_percent'],
                 'discount_type'=>$validated['discount_type'] ?? null,
                 'discount_value'=>$validated['discount_value'] ?? 0,
                 'transaction_status'=>$status,
@@ -175,6 +177,30 @@ class TransactionController extends Controller
         $transaction->update(['transaction_status'=>'cancelled','work_status'=>'dibatalkan']);
         $logger->log('transaction.cancelled',$transaction,'Transaksi dibatalkan.',['transaction_status'=>$before],['transaction_status'=>'cancelled']);
         return back()->with('success','Transaksi dibatalkan.');
+    }
+
+    public function updateWorkStatus(Request $request, Transaction $transaction, ActivityLogger $logger)
+    {
+        $data = $request->validate([
+            'work_status' => ['required', Rule::in(array_keys(Transaction::WORK_STATUSES))],
+            'progress_percent' => ['required', 'integer', 'min:0', 'max:100'],
+        ]);
+
+        DB::transaction(function () use ($transaction, $data, $logger): void {
+            $current = Transaction::query()->lockForUpdate()->findOrFail($transaction->id);
+            $before = $current->only(['work_status', 'progress_percent']);
+            $current->fill([
+                'work_status' => $data['work_status'],
+                'progress_percent' => $data['work_status'] === 'selesai' ? 100 : (int) $data['progress_percent'],
+            ]);
+            if ($current->isDirty()) {
+                $current->save();
+                $logger->log('transaction.work_status_updated', $current, 'Status pengerjaan diperbarui.', $before,
+                    $current->only(['work_status', 'progress_percent']));
+            }
+        });
+
+        return redirect()->route('transactions.show', $transaction)->with('success', 'Status pengerjaan disimpan.');
     }
 
     public function destroy(Request $request, Transaction $transaction)
@@ -218,7 +244,7 @@ class TransactionController extends Controller
             'project_name'=>['required','string','max:180'],
             'description'=>['nullable','string','max:5000'],
             'transaction_date'=>['required','date'],
-            'work_status'=>['required',Rule::in(['menunggu','dikerjakan','revisi','selesai','dibatalkan'])],
+            'work_status'=>['required',Rule::in(array_keys(Transaction::WORK_STATUSES))],
             'progress_percent'=>['required','integer','min:0','max:100'],
             'discount_type'=>['nullable',Rule::in(['nominal','percent'])],
             'discount_value'=>['nullable','numeric','min:0'],

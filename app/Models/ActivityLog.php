@@ -21,6 +21,7 @@ class ActivityLog extends Model
             'service_type.disabled' => 'Jenis jasa dinonaktifkan',
             'transaction.created' => 'Transaksi dibuat',
             'transaction.updated' => 'Transaksi diperbarui',
+            'transaction.work_status_updated' => 'Status pengerjaan diperbarui',
             'transaction.cancelled' => 'Transaksi dibatalkan',
             'payment.created' => 'Pembayaran ditambahkan',
             'payment.updated' => 'Pembayaran diperbarui',

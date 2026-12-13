@@ -1,6 +1,6 @@
 # Awi Code — Invoice & Receipt Manager
 
-Baseline source **v1.0.4** berdasarkan PRD Awi Code tanggal 25 Agustus 2026.
+Versi **v1.1.0** berdasarkan PRD Awi Code tanggal 25 Agustus 2026.
 
 Aplikasi internal satu-owner untuk mencatat transaksi jasa dan menghasilkan **Invoice** serta **Receipt** dari satu sumber data yang sama.
 
@@ -301,3 +301,13 @@ php artisan awicode:recalculate-totals --apply
 6. **Tidak ada migration baru**; jangan jalankan `migrate:fresh`.
 
 Detail skenario pengujian ada pada `docs/QA-v1.0.4.md`.
+
+## Perubahan v1.1.0 — Testimoni dan status pengerjaan
+
+- Detail transaksi memiliki formulir **Status Pengerjaan** dan progres. Status **Selesai** menyimpan progres 100%.
+- Tambahkan testimoni dari detail transaksi yang pengerjaannya selesai. Judul dan deskripsi bisa disalin dari proyek, ditulis sendiri, atau dikosongkan.
+- Editor foto menyediakan potong, coret, blur, penutup area, dan urungkan. Database menyimpan hasil akhir beserta thumbnail dalam WebP. Format yang tidak dikenali browser dicoba melalui codec raster ImageMagick jika tersedia.
+- Watermark global dapat diganti atau dihapus melalui menu **Testimoni**. Setiap testimoni dapat memilih apakah watermark tampil. Foto yang dibuka dalam editor disajikan tanpa lapisan watermark agar tetap bisa diedit.
+- Kelola testimoni melalui menu **Testimoni**. Galeri testimoni.awicode.com membaca testimoni terbit dari endpoint publik invoice. Draft dan gambar transaksi yang dibatalkan atau pengerjaannya dibuka kembali tersembunyi.
+- Deploy dengan PHP 8.4 dan ekstensi GD. Jalankan migration tambahan dengan `php artisan migrate --force`, segarkan cache Laravel, dan salin aset testimoni jika menggunakan document root terpisah.
+- `php artisan awicode:complete-paid-work` menghitung transaksi lunas yang perlu dikoreksi. Opsi `--apply` memperbarui status pengerjaan dan progres, serta menulis riwayat perubahan.

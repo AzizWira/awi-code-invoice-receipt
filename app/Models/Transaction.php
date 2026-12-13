@@ -11,6 +11,15 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Transaction extends Model
 {
     use HasOpaqueRouteKey;
+
+    public const WORK_STATUSES = [
+        'menunggu' => 'Menunggu',
+        'dikerjakan' => 'Dikerjakan',
+        'revisi' => 'Revisi',
+        'selesai' => 'Selesai',
+        'dibatalkan' => 'Dibatalkan',
+    ];
+
     protected $fillable = [
         'internal_code','customer_id','service_type_id','custom_service_type','project_name','description',
         'transaction_date','work_status','progress_percent','subtotal','discount_type','discount_value',
@@ -37,6 +46,7 @@ class Transaction extends Model
     public function items(): HasMany { return $this->hasMany(TransactionItem::class)->orderBy('sort_order'); }
     public function payments(): HasMany { return $this->hasMany(Payment::class)->orderBy('id'); }
     public function documents(): HasMany { return $this->hasMany(Document::class); }
+    public function testimonials(): HasMany { return $this->hasMany(Testimonial::class); }
 
     public function serviceLabel(): string
     {
@@ -65,14 +75,12 @@ class Transaction extends Model
 
     public function workStatusLabel(): string
     {
-        return match ($this->work_status) {
-            'menunggu' => 'Menunggu',
-            'dikerjakan' => 'Dikerjakan',
-            'revisi' => 'Revisi',
-            'selesai' => 'Selesai',
-            'dibatalkan' => 'Dibatalkan',
-            default => ucwords(str_replace('_', ' ', (string) $this->work_status)),
-        };
+        return self::WORK_STATUSES[$this->work_status] ?? ucwords(str_replace('_', ' ', (string) $this->work_status));
+    }
+
+    public function canAddTestimonial(): bool
+    {
+        return $this->work_status === 'selesai' && $this->transaction_status !== 'cancelled';
     }
 
     public function isPaid(): bool { return (float) $this->grand_total > 0 && (float) $this->total_paid >= (float) $this->grand_total; }

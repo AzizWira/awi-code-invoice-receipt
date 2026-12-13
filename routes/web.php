@@ -5,9 +5,12 @@ use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DocumentController;
 use App\Http\Controllers\PaymentController;
+use App\Http\Controllers\PublicTestimonialController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ServiceTypeController;
 use App\Http\Controllers\SettingsController;
+use App\Http\Controllers\TestimonialController;
+use App\Http\Controllers\TestimonialImageController;
 use App\Http\Controllers\TransactionController;
 use Illuminate\Support\Facades\Route;
 
@@ -16,6 +19,9 @@ Route::post('/login',[AuthController::class,'store'])->name('login.store');
 
 Route::get('/d/{token}',[DocumentController::class,'publicShow'])->name('public.documents.show');
 Route::get('/d/{token}/pdf',[DocumentController::class,'publicPdf'])->name('public.documents.pdf');
+Route::get('/public/testimonials', [PublicTestimonialController::class, 'index'])->name('public.testimonials.index');
+Route::get('/public/testimonials/{key}/{size}', [PublicTestimonialController::class, 'photo'])
+    ->where(['key' => '[a-f0-9]{20}', 'size' => 'thumb|full'])->name('public.testimonials.photo');
 
 Route::middleware('auth')->group(function () {
     Route::get('/',DashboardController::class)->name('dashboard');
@@ -36,6 +42,15 @@ Route::middleware('auth')->group(function () {
     Route::resource('transactions',TransactionController::class)->except('destroy');
     Route::delete('/transactions/{transaction}',[TransactionController::class,'destroy'])->name('transactions.destroy');
     Route::post('/transactions/{transaction}/cancel',[TransactionController::class,'cancel'])->name('transactions.cancel');
+    Route::patch('/transactions/{transaction}/work-status', [TransactionController::class, 'updateWorkStatus'])->name('transactions.work-status');
+    Route::post('/transactions/{transaction}/testimonials', [TestimonialController::class, 'store'])->name('transactions.testimonials.store');
+    Route::post('/testimonials/image-preview', [TestimonialImageController::class, 'preview'])->name('testimonials.image-preview');
+    Route::get('/testimonials/watermark', [TestimonialImageController::class, 'showWatermark'])->name('testimonials.watermark.show');
+    Route::post('/testimonials/watermark', [TestimonialImageController::class, 'updateWatermark'])->name('testimonials.watermark.update');
+    Route::delete('/testimonials/watermark', [TestimonialImageController::class, 'destroyWatermark'])->name('testimonials.watermark.destroy');
+    Route::resource('testimonials', TestimonialController::class)->only(['index', 'edit', 'update', 'destroy']);
+    Route::get('/testimonials/{testimonial}/photo/{size}', [TestimonialController::class, 'photo'])
+        ->where('size', 'thumb|full')->name('testimonials.photo');
 
     Route::post('/transactions/{transaction}/payments',[PaymentController::class,'store'])->name('payments.store');
     Route::get('/transactions/{transaction}/payments/{payment}/edit',[PaymentController::class,'edit'])->name('payments.edit');
