@@ -19,7 +19,7 @@ class PublicTestimonialController extends Controller
 
         $visible = Testimonial::visible();
         $services = (clone $visible)->distinct()->orderBy('service_label')->pluck('service_label');
-        $results = $visible->select('route_key', 'title', 'description', 'service_label', 'photo_width', 'photo_height', 'created_at', 'updated_at')
+        $results = $visible->select('route_key', 'title', 'description', 'service_label', 'amount', 'photo_width', 'photo_height', 'created_at', 'updated_at')
             ->when($service !== '', fn (Builder $query) => $query->where('service_label', $service))
             ->when($search !== '', function (Builder $query) use ($search): void {
                 $pattern = '%'.strtr($search, ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
@@ -28,7 +28,8 @@ class PublicTestimonialController extends Controller
                     ->orWhereRaw("LOWER(description) LIKE LOWER(?) ESCAPE '!'", [$pattern])
                     ->orWhereRaw("LOWER(service_label) LIKE LOWER(?) ESCAPE '!'", [$pattern]));
             })
-            ->orderByDesc('published_at')->orderByDesc('id')->paginate(15);
+            ->orderByDesc('published_at')->orderByDesc('id')->paginate(15)
+            ->through(fn (Testimonial $testimonial) => $testimonial->toArray() + ['amount_label' => $testimonial->formattedAmount()]);
 
         return response()->json([
             'services' => $services,

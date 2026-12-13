@@ -58,6 +58,9 @@
                         <span class="badge {{ $visible ? 'success' : 'warning' }}">{{ $visible ? 'Tayang' : ($testimonial->published_at ? 'Tersembunyi' : 'Draft') }}</span>
                         <h2>{{ $testimonial->title ?: 'Testimoni tanpa judul' }}</h2>
                         <small class="muted">{{ $testimonial->service_label }}</small>
+                        @if($testimonial->amount !== null)
+                            <div><strong>{{ $testimonial->formattedAmount() }}</strong></div>
+                        @endif
                     </div>
                     <a href="{{ route('transactions.show', $testimonial->transaction) }}">{{ $testimonial->transaction->project_name }}</a>
                     <div class="button-row">

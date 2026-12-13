@@ -1,6 +1,6 @@
 # Awi Code — Invoice & Receipt Manager
 
-Versi **v1.1.1** berdasarkan PRD Awi Code tanggal 25 Agustus 2026.
+Versi **v1.1.2** berdasarkan PRD Awi Code tanggal 25 Agustus 2026.
 
 Aplikasi internal satu-owner untuk mencatat transaksi jasa dan menghasilkan **Invoice** serta **Receipt** dari satu sumber data yang sama.
 
@@ -316,3 +316,8 @@ Detail skenario pengujian ada pada `docs/QA-v1.0.4.md`.
 
 - Galeri menampilkan sampai 15 kartu per halaman dan lima kolom pada layar laptop. Thumbnail WebP diminta saat mendekati viewport. Popup menampilkan status muat dan tanggal pembuatan serta pembaruan.
 - Pengaturan watermark menerima opasitas 0–100%. Foto dan thumbnail WebP disimpan pada baris testimoni. Edit foto atau penggantian berkas menimpa kedua kolom sekaligus. Penghapusan baris juga menghapus kedua gambar dari penyimpanan aktif.
+
+## Perubahan v1.1.2 — Nominal dan potong sisi
+
+- Editor terbuka tanpa alat aktif. **Potong sisi** menyediakan kontrol atas, bawah, kiri, dan kanan dengan pratinjau sebelum diterapkan.
+- Nominal testimoni dapat diambil dari total transaksi invoice, diisi sendiri, atau dikosongkan. Migrasi mengisi nominal testimoni lama dari total transaksi terkait.

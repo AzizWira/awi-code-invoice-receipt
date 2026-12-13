@@ -94,6 +94,8 @@ class TestimonialController extends Controller
             'description' => ['nullable', 'string', 'max:5000'],
             'use_project_title' => ['required', 'boolean'],
             'use_project_description' => ['required', 'boolean'],
+            'use_invoice_amount' => ['sometimes', 'boolean'],
+            'amount' => ['exclude_if:use_invoice_amount,1', 'nullable', 'numeric', 'min:0', 'max:9999999999999.99', 'decimal:0,2'],
             'published' => ['required', 'boolean'],
             'show_watermark' => ['required', 'boolean'],
             'photo' => [$creating ? 'required' : 'nullable', 'file', 'mimes:webp', 'max:1800', 'dimensions:min_width=20,min_height=20,max_width=1800,max_height=1800'],
@@ -102,6 +104,7 @@ class TestimonialController extends Controller
             'photo.mimes' => 'Hasil edit foto harus berformat WebP.',
             'photo.max' => 'Ukuran hasil edit foto melebihi batas.',
             'photo.dimensions' => 'Ukuran hasil edit foto harus antara 20 dan 1.800 piksel per sisi.',
+            'amount.decimal' => 'Nominal dapat memakai maksimal dua angka desimal.',
         ]);
     }
 
@@ -113,7 +116,7 @@ class TestimonialController extends Controller
             ]);
         }
 
-        return [
+        $attributes = [
             'title' => $data['use_project_title'] ? $transaction->project_name : ($data['title'] ?? null),
             'description' => $data['use_project_description'] ? $transaction->description : ($data['description'] ?? null),
             'use_project_title' => $data['use_project_title'],
@@ -122,5 +125,12 @@ class TestimonialController extends Controller
             'published_at' => $data['published'] ? ($testimonial?->published_at ?? now()) : null,
             'service_label' => $transaction->serviceLabel(),
         ];
+
+        if (array_key_exists('use_invoice_amount', $data)) {
+            $attributes['use_invoice_amount'] = $data['use_invoice_amount'];
+            $attributes['amount'] = $data['use_invoice_amount'] ? $transaction->grand_total : ($data['amount'] ?? null);
+        }
+
+        return $attributes;
     }
 }

@@ -11,19 +11,21 @@ document.querySelectorAll('[data-testimonial-editor]').forEach(form => {
   const message = form.querySelector('[data-editor-message]');
   const save = form.querySelector('[type=submit]');
   const crop = form.querySelector('[data-photo-crop]');
+  const cropSettings = form.querySelector('[data-crop-sides]');
+  const cropInputs = Object.fromEntries([...cropSettings.querySelectorAll('input')].map(input => [input.dataset.cropSide, input]));
   const undo = form.querySelector('[data-photo-undo]');
   const drawing = form.querySelector('canvas');
   const view = drawing.getContext('2d', { alpha: false });
   const photo = document.createElement('canvas');
   const surface = photo.getContext('2d', { alpha: false });
-  const history = [];
+  const undoStack = [];
   const instructions = {
-    crop: 'Tarik area yang ingin dipertahankan, lalu klik Terapkan potongan.',
+    crop: 'Atur jumlah piksel yang dibuang dari tiap sisi, lalu terapkan potongan.',
     pen: 'Coret bagian sensitif dengan garis hitam tebal.',
     blur: 'Tarik kotak pada bagian yang ingin dikaburkan.',
     cover: 'Tarik kotak untuk menutup data sensitif sepenuhnya.',
   };
-  let editMode = 'crop';
+  let editMode = null;
   let drag = null;
   let selection = null;
   let imageLoaded = false;
@@ -47,14 +49,60 @@ document.querySelectorAll('[data-testimonial-editor]').forEach(form => {
     message.hidden = !text;
   }
 
+  function syncCropSliders() {
+    const { top, bottom, left, right } = cropInputs;
+    top.max = photo.height - bottom.valueAsNumber - 20;
+    bottom.max = photo.height - top.valueAsNumber - 20;
+    left.max = photo.width - right.valueAsNumber - 20;
+    right.max = photo.width - left.valueAsNumber - 20;
+    Object.values(cropInputs).forEach(input => {
+      const label = input.value + ' px';
+      input.nextElementSibling.value = label;
+      input.setAttribute('aria-valuetext', label);
+    });
+  }
+
+  function resetCrop() {
+    Object.values(cropInputs).forEach(input => { input.value = '0'; });
+    syncCropSliders();
+  }
+
+  function hasCrop() {
+    return Object.values(cropInputs).some(input => input.valueAsNumber > 0);
+  }
+
+  function cropFrame() {
+    const { top, bottom, left, right } = cropInputs;
+    return {
+      x: left.valueAsNumber,
+      y: top.valueAsNumber,
+      width: photo.width - left.valueAsNumber - right.valueAsNumber,
+      height: photo.height - top.valueAsNumber - bottom.valueAsNumber,
+    };
+  }
+
+  function setMode(mode) {
+    editMode = mode;
+    selection = null;
+    resetCrop();
+    form.toggleAttribute('data-drawing', mode !== null && mode !== 'crop');
+    toolButtons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.tool === mode)));
+    cropSettings.hidden = mode !== 'crop';
+    crop.hidden = mode !== 'crop';
+    help.hidden = mode === null;
+    help.textContent = instructions[mode] ?? '';
+    render();
+  }
+
   function render() {
     if (drawing.width !== photo.width || drawing.height !== photo.height) {
       drawing.width = photo.width;
       drawing.height = photo.height;
     }
     view.drawImage(photo, 0, 0);
-    if (selection) {
-      const { x, y, width, height } = selection;
+    const frame = editMode === 'crop' && hasCrop() ? cropFrame() : selection;
+    if (frame) {
+      const { x, y, width, height } = frame;
       if (editMode === 'crop') {
         view.fillStyle = 'rgba(0, 0, 0, 0.56)';
         view.fillRect(0, 0, drawing.width, y);
@@ -74,8 +122,9 @@ document.querySelectorAll('[data-testimonial-editor]').forEach(form => {
   function syncActions() {
     const unavailable = busy || !imageLoaded || !!drag;
     toolButtons.forEach(button => { button.disabled = unavailable; });
-    crop.disabled = unavailable || editMode !== 'crop' || !selection || selection.width < 20 || selection.height < 20;
-    undo.disabled = unavailable || !history.length;
+    Object.values(cropInputs).forEach(input => { input.disabled = unavailable || editMode !== 'crop'; });
+    crop.disabled = unavailable || editMode !== 'crop' || !hasCrop();
+    undo.disabled = unavailable || !undoStack.length;
   }
 
   function remember() {
@@ -83,17 +132,18 @@ document.querySelectorAll('[data-testimonial-editor]').forEach(form => {
     previous.width = photo.width;
     previous.height = photo.height;
     previous.getContext('2d').drawImage(photo, 0, 0);
-    history.push({ previous, uploadNeeded });
-    if (history.length > 7) history.shift();
+    undoStack.push({ previous, uploadNeeded });
+    if (undoStack.length > 7) undoStack.shift();
   }
 
   function restore() {
-    const { previous, uploadNeeded: dirty } = history.pop();
+    const { previous, uploadNeeded: dirty } = undoStack.pop();
     photo.width = previous.width;
     photo.height = previous.height;
     surface.drawImage(previous, 0, 0);
     uploadNeeded = dirty;
     selection = null;
+    resetCrop();
     render();
   }
 
@@ -117,13 +167,11 @@ document.querySelectorAll('[data-testimonial-editor]').forEach(form => {
       surface.fillStyle = '#fff';
       surface.fillRect(0, 0, width, height);
       surface.drawImage(image, 0, 0, width, height);
-      history.length = 0;
-      selection = null;
+      undoStack.length = 0;
       uploadNeeded = needsUpload;
       imageLoaded = true;
       drawing.hidden = false;
-      help.hidden = false;
-      render();
+      setMode(null);
     } catch (error) {
       status(error instanceof Error ? error.message : 'Foto tidak dapat dibuka.');
       if (retry && !imageLoaded) retry.hidden = false;
@@ -155,13 +203,14 @@ document.querySelectorAll('[data-testimonial-editor]').forEach(form => {
   retry?.addEventListener('click', loadSavedPhoto);
 
   toolButtons.forEach(button => button.addEventListener('click', () => {
-    if (drag) return;
-    editMode = button.dataset.tool;
-    toolButtons.forEach(option => option.setAttribute('aria-pressed', option === button));
-    selection = null;
-    help.textContent = instructions[editMode];
-    render();
+    const mode = button.dataset.tool;
+    setMode(editMode === mode ? null : mode);
   }));
+
+  cropSettings.addEventListener('input', () => {
+    syncCropSliders();
+    render();
+  });
 
   function position(event) {
     const bounds = drawing.getBoundingClientRect();
@@ -182,7 +231,7 @@ document.querySelectorAll('[data-testimonial-editor]').forEach(form => {
   }
 
   drawing.addEventListener('pointerdown', event => {
-    if (busy || !imageLoaded || drag || event.button !== 0) return;
+    if (busy || !imageLoaded || !editMode || editMode === 'crop' || drag || event.button !== 0) return;
     drawing.setPointerCapture(event.pointerId);
     const point = position(event);
     drag = { id: event.pointerId, start: point, last: point };
@@ -251,14 +300,14 @@ document.querySelectorAll('[data-testimonial-editor]').forEach(form => {
   });
 
   crop.addEventListener('click', () => {
-    if (!selection || crop.disabled) return;
-    const { x, y, width, height } = selection;
+    if (crop.disabled) return;
+    const { x, y, width, height } = cropFrame();
     remember();
-    const previous = history.at(-1).previous;
+    const previous = undoStack.at(-1).previous;
     photo.width = width;
     photo.height = height;
     surface.drawImage(previous, x, y, width, height, 0, 0, width, height);
-    selection = null;
+    resetCrop();
     uploadNeeded = true;
     render();
   });
@@ -269,7 +318,7 @@ document.querySelectorAll('[data-testimonial-editor]').forEach(form => {
     event.preventDefault();
     if (busy || drag) return;
     status();
-    if (selection && editMode === 'crop' && !crop.disabled) {
+    if (editMode === 'crop' && hasCrop()) {
       status('Terapkan potongan sebelum menyimpan atau pilih alat lain untuk membatalkannya.');
       return;
     }
@@ -300,7 +349,7 @@ document.querySelectorAll('[data-testimonial-editor]').forEach(form => {
       navigating = true;
       const target = new URL(result.redirect, location.href);
       if (target.origin === location.origin && target.pathname === location.pathname && target.search === location.search) {
-        history.replaceState(null, '', target.href);
+        window.history.replaceState(null, '', target.href);
         location.reload();
       } else {
         location.assign(target.href);

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\HasOpaqueRouteKey;
+use App\Support\Money;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -13,7 +14,8 @@ class Testimonial extends Model
 
     protected $fillable = [
         'route_key', 'service_label', 'title', 'description', 'use_project_title',
-        'use_project_description', 'photo', 'thumbnail', 'photo_width', 'photo_height', 'published_at', 'show_watermark',
+        'use_project_description', 'amount', 'use_invoice_amount', 'photo', 'thumbnail', 'photo_width',
+        'photo_height', 'published_at', 'show_watermark',
     ];
 
     protected $hidden = ['photo', 'thumbnail'];
@@ -23,6 +25,8 @@ class Testimonial extends Model
         return [
             'use_project_title' => 'boolean',
             'use_project_description' => 'boolean',
+            'use_invoice_amount' => 'boolean',
+            'amount' => 'decimal:2',
             'show_watermark' => 'boolean',
             'published_at' => 'datetime',
         ];
@@ -37,9 +41,14 @@ class Testimonial extends Model
     {
         return $query->select([
             'id', 'transaction_id', 'route_key', 'service_label', 'title', 'description',
-            'use_project_title', 'use_project_description', 'photo_width', 'photo_height',
+            'use_project_title', 'use_project_description', 'amount', 'use_invoice_amount', 'photo_width', 'photo_height',
             'published_at', 'show_watermark', 'created_at', 'updated_at',
         ]);
+    }
+
+    public function formattedAmount(): ?string
+    {
+        return $this->amount === null ? null : Money::rupiah($this->amount, true);
     }
 
     public function scopeVisible(Builder $query): Builder

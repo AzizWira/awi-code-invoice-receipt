@@ -1,9 +1,9 @@
 @once
     @push('head')
-        <link rel="stylesheet" href="{{ asset('assets/testimonials.css') }}?v=5">
+        <link rel="stylesheet" href="{{ asset('assets/testimonials.css') }}?v=6">
     @endpush
     @push('scripts')
-        <script type="module" src="{{ asset('assets/testimonials.js') }}?v=5"></script>
+        <script type="module" src="{{ asset('assets/testimonials.js') }}?v=6"></script>
     @endpush
 @endonce
 
@@ -27,7 +27,7 @@
             </label>
             <div class="stack-form" data-photo-tools @if(!$testimonial->exists) hidden @endif>
                 <div class="button-row" role="group" aria-label="Alat edit foto">
-                    <button class="btn btn-ghost" type="button" data-tool="crop" aria-pressed="true" disabled>Potong</button>
+                    <button class="btn btn-ghost" type="button" data-tool="crop" aria-pressed="false" disabled>Potong sisi</button>
                     <button class="btn btn-ghost" type="button" data-tool="pen" aria-pressed="false" disabled>Coret</button>
                     <button class="btn btn-ghost" type="button" data-tool="blur" aria-pressed="false" disabled>Blur</button>
                     <button class="btn btn-ghost" type="button" data-tool="cover" aria-pressed="false" disabled>Tutup area</button>
@@ -39,9 +39,20 @@
                         <button class="btn btn-ghost" type="button" data-photo-retry hidden>Muat ulang foto</button>
                     @endif
                 </div>
-                <small class="muted" data-photo-help hidden>Tarik area yang ingin dipertahankan, lalu klik Terapkan potongan.</small>
+                <small class="muted" data-photo-help hidden></small>
+                <fieldset class="testimonial-crop-sides" data-crop-sides hidden>
+                    <legend>Potong dari sisi</legend>
+                    @foreach(['top' => 'Atas', 'bottom' => 'Bawah', 'left' => 'Kiri', 'right' => 'Kanan'] as $side => $label)
+                        <label class="field"><span>{{ $label }}</span>
+                            <span class="slider-row">
+                                <input id="testimonial-crop-{{ $side }}" type="range" min="0" max="0" step="1" value="0" data-crop-side="{{ $side }}">
+                                <output class="slider-value" for="testimonial-crop-{{ $side }}">0 px</output>
+                            </span>
+                        </label>
+                    @endforeach
+                </fieldset>
                 <div class="button-row">
-                    <button class="btn btn-primary" type="button" data-photo-crop disabled>Terapkan potongan</button>
+                    <button class="btn btn-primary" type="button" data-photo-crop hidden disabled>Terapkan potongan</button>
                     <button class="btn btn-ghost" type="button" data-photo-undo disabled>Urungkan</button>
                 </div>
             </div>
@@ -59,6 +70,12 @@
                 <label class="check-row"><input type="checkbox" name="use_project_description" value="1" data-copy="description" @checked($testimonial->use_project_description)> Ambil deskripsi pekerjaan</label>
                 <label class="field" data-custom="description"><span>Deskripsi sendiri</span><textarea name="description" maxlength="5000" rows="4">{{ $testimonial->description }}</textarea></label>
                 <p class="muted testimonial-source" data-source="description" hidden>{{ $transaction->description ?: 'Deskripsi pekerjaan kosong.' }}</p>
+            </fieldset>
+            <fieldset class="stack-form">
+                <legend>Nominal <span class="muted">opsional</span></legend>
+                <label class="check-row"><input type="checkbox" name="use_invoice_amount" value="1" data-copy="amount" @checked($testimonial->use_invoice_amount)> Ambil nominal dari invoice</label>
+                <label class="field" data-custom="amount"><span>Nominal sendiri (Rp)</span><input name="amount" type="number" min="0" max="9999999999999.99" step="0.01" inputmode="decimal" value="{{ $testimonial->amount }}"></label>
+                <p class="muted testimonial-source" data-source="amount" hidden>{{ \App\Support\Money::rupiah($transaction->grand_total, true) }}</p>
             </fieldset>
             <label class="field">
                 <span>Penayangan</span>

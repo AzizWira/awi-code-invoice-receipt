@@ -31,8 +31,12 @@
   max-height: 65vh;
   width: auto;
   height: auto;
-  touch-action: none;
-  cursor: crosshair;
+}
+.testimonial-editor[data-drawing] canvas { touch-action: none; cursor: crosshair; }
+.testimonial-crop-sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; }
+.testimonial-crop-sides .slider-value { min-width: 6ch; text-align: end; }
+@media (max-width: 420px) {
+  .testimonial-crop-sides { grid-template-columns: 1fr; }
 }
 .testimonial-editor [aria-pressed="true"] { outline: 2px solid currentColor; outline-offset: -2px; }
 .testimonial-photo-loading {
