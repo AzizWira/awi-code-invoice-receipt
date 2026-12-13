@@ -1,9 +1,9 @@
 @once
     @push('head')
-        <link rel="stylesheet" href="{{ asset('assets/testimonials.css') }}?v=2">
+        <link rel="stylesheet" href="{{ asset('assets/testimonials.css') }}?v=5">
     @endpush
     @push('scripts')
-        <script type="module" src="{{ asset('assets/testimonials.js') }}?v=3"></script>
+        <script type="module" src="{{ asset('assets/testimonials.js') }}?v=5"></script>
     @endpush
 @endonce
 
@@ -25,19 +25,21 @@
                 <input type="file" accept="image/*,.heic,.heif,.tif,.tiff,.psd,.jp2,.jxl,.tga,.dds" data-photo-input>
                 <small>Unggah gambar hingga 15 MB. Foto akhir disimpan sebagai WebP.</small>
             </label>
-            @if($testimonial->exists)
-                <img class="testimonial-existing" src="{{ route('testimonials.photo', [$testimonial, 'thumb']) }}" alt="Foto testimoni tersimpan" data-photo-existing>
-                <button class="btn btn-ghost" type="button" data-photo-load>Edit foto tersimpan</button>
-            @endif
-            <div class="stack-form" data-photo-tools hidden>
+            <div class="stack-form" data-photo-tools @if(!$testimonial->exists) hidden @endif>
                 <div class="button-row" role="group" aria-label="Alat edit foto">
-                    <button class="btn btn-ghost" type="button" data-tool="crop" aria-pressed="true">Potong</button>
-                    <button class="btn btn-ghost" type="button" data-tool="pen" aria-pressed="false">Coret</button>
-                    <button class="btn btn-ghost" type="button" data-tool="blur" aria-pressed="false">Blur</button>
-                    <button class="btn btn-ghost" type="button" data-tool="cover" aria-pressed="false">Tutup area</button>
+                    <button class="btn btn-ghost" type="button" data-tool="crop" aria-pressed="true" disabled>Potong</button>
+                    <button class="btn btn-ghost" type="button" data-tool="pen" aria-pressed="false" disabled>Coret</button>
+                    <button class="btn btn-ghost" type="button" data-tool="blur" aria-pressed="false" disabled>Blur</button>
+                    <button class="btn btn-ghost" type="button" data-tool="cover" aria-pressed="false" disabled>Tutup area</button>
                 </div>
-                <div class="testimonial-canvas-wrap"><canvas aria-label="Pratinjau foto testimoni"></canvas></div>
-                <small class="muted" data-photo-help>Tarik area yang ingin dipertahankan, lalu klik Terapkan potongan.</small>
+                <div class="testimonial-canvas-wrap">
+                    <canvas aria-label="Pratinjau foto testimoni" hidden></canvas>
+                    <p class="testimonial-photo-loading" data-photo-loading role="status" hidden>Memuat foto…</p>
+                    @if($testimonial->exists)
+                        <button class="btn btn-ghost" type="button" data-photo-retry hidden>Muat ulang foto</button>
+                    @endif
+                </div>
+                <small class="muted" data-photo-help hidden>Tarik area yang ingin dipertahankan, lalu klik Terapkan potongan.</small>
                 <div class="button-row">
                     <button class="btn btn-primary" type="button" data-photo-crop disabled>Terapkan potongan</button>
                     <button class="btn btn-ghost" type="button" data-photo-undo disabled>Urungkan</button>

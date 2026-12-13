@@ -1,10 +1,12 @@
-import { openUpload, webp } from './testimonial-images.js?v=2';
+import { openUpload, webp } from './testimonial-images.js?v=4';
 
 document.querySelectorAll('[data-testimonial-editor]').forEach(form => {
   const file = form.querySelector('[data-photo-input]');
   const tools = form.querySelector('[data-photo-tools]');
-  const existing = form.querySelector('[data-photo-existing]');
-  const load = form.querySelector('[data-photo-load]');
+  const savedPhoto = form.dataset.existingPhoto;
+  const toolButtons = tools.querySelectorAll('[data-tool]');
+  const loading = form.querySelector('[data-photo-loading]');
+  const retry = form.querySelector('[data-photo-retry]');
   const help = form.querySelector('[data-photo-help]');
   const message = form.querySelector('[data-editor-message]');
   const save = form.querySelector('[type=submit]');
@@ -66,8 +68,14 @@ document.querySelectorAll('[data-testimonial-editor]').forEach(form => {
       view.strokeRect(x, y, width, height);
       view.setLineDash([]);
     }
-    crop.disabled = editMode !== 'crop' || !selection || selection.width < 20 || selection.height < 20 || !!drag;
-    undo.disabled = !history.length || !!drag;
+    syncActions();
+  }
+
+  function syncActions() {
+    const unavailable = busy || !imageLoaded || !!drag;
+    toolButtons.forEach(button => { button.disabled = unavailable; });
+    crop.disabled = unavailable || editMode !== 'crop' || !selection || selection.width < 20 || selection.height < 20;
+    undo.disabled = unavailable || !history.length;
   }
 
   function remember() {
@@ -93,6 +101,11 @@ document.querySelectorAll('[data-testimonial-editor]').forEach(form => {
     status();
     busy = true;
     save.disabled = true;
+    file.disabled = true;
+    if (retry) retry.hidden = true;
+    tools.hidden = false;
+    loading.hidden = false;
+    syncActions();
     try {
       const image = await source();
       const scale = Math.min(1, 1800 / Math.max(image.naturalWidth, image.naturalHeight));
@@ -108,15 +121,19 @@ document.querySelectorAll('[data-testimonial-editor]').forEach(form => {
       selection = null;
       uploadNeeded = needsUpload;
       imageLoaded = true;
-      tools.hidden = false;
-      if (existing) existing.hidden = true;
-      if (load) load.hidden = true;
+      drawing.hidden = false;
+      help.hidden = false;
       render();
     } catch (error) {
       status(error instanceof Error ? error.message : 'Foto tidak dapat dibuka.');
+      if (retry && !imageLoaded) retry.hidden = false;
+      if (!savedPhoto && !imageLoaded) tools.hidden = true;
     } finally {
       busy = false;
       save.disabled = false;
+      file.disabled = false;
+      loading.hidden = true;
+      syncActions();
     }
   }
 
@@ -127,19 +144,20 @@ document.querySelectorAll('[data-testimonial-editor]').forEach(form => {
     await openImage(() => openUpload(selected, form), true);
   });
 
-  load?.addEventListener('click', () => {
-    if (!busy) openImage(async () => {
+  function loadSavedPhoto() {
+    return openImage(async () => {
       const image = new Image();
-      image.src = form.dataset.existingPhoto;
-      await image.decode();
+      image.src = savedPhoto;
+      await image.decode().catch(() => { throw new Error('Foto tersimpan gagal dimuat. Coba muat ulang atau pilih foto pengganti.'); });
       return image;
     }, false);
-  });
+  }
+  retry?.addEventListener('click', loadSavedPhoto);
 
-  tools.querySelectorAll('[data-tool]').forEach(button => button.addEventListener('click', () => {
+  toolButtons.forEach(button => button.addEventListener('click', () => {
     if (drag) return;
     editMode = button.dataset.tool;
-    tools.querySelectorAll('[data-tool]').forEach(option => option.setAttribute('aria-pressed', option === button));
+    toolButtons.forEach(option => option.setAttribute('aria-pressed', option === button));
     selection = null;
     help.textContent = instructions[editMode];
     render();
@@ -255,7 +273,7 @@ document.querySelectorAll('[data-testimonial-editor]').forEach(form => {
       status('Terapkan potongan sebelum menyimpan atau pilih alat lain untuk membatalkannya.');
       return;
     }
-    if (!imageLoaded && !form.dataset.existingPhoto) {
+    if (!imageLoaded && !savedPhoto) {
       status('Pilih foto testimoni terlebih dahulu.');
       file.focus();
       return;
@@ -263,6 +281,8 @@ document.querySelectorAll('[data-testimonial-editor]').forEach(form => {
 
     busy = true;
     save.disabled = true;
+    file.disabled = true;
+    syncActions();
     let navigating = false;
     try {
       const payload = new FormData(form);
@@ -290,8 +310,14 @@ document.querySelectorAll('[data-testimonial-editor]').forEach(form => {
     } finally {
       busy = false;
       save.disabled = navigating;
+      file.disabled = navigating;
+      if (!navigating) syncActions();
     }
   });
 
-  save.disabled = false;
+  if (savedPhoto) {
+    loadSavedPhoto();
+  } else {
+    save.disabled = false;
+  }
 });
