@@ -3,7 +3,7 @@
         <link rel="stylesheet" href="{{ asset('assets/testimonials.css') }}?v=2">
     @endpush
     @push('scripts')
-        <script type="module" src="{{ asset('assets/testimonials.js') }}?v=2"></script>
+        <script type="module" src="{{ asset('assets/testimonials.js') }}?v=3"></script>
     @endpush
 @endonce
 

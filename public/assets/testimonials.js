@@ -278,7 +278,13 @@ document.querySelectorAll('[data-testimonial-editor]').forEach(form => {
         throw new Error(validation || (response.status === 419 ? 'Sesi berakhir. Muat ulang halaman dan masuk kembali.' : 'Testimoni gagal disimpan. Silakan coba lagi.'));
       }
       navigating = true;
-      location.assign(result.redirect);
+      const target = new URL(result.redirect, location.href);
+      if (target.origin === location.origin && target.pathname === location.pathname && target.search === location.search) {
+        history.replaceState(null, '', target.href);
+        location.reload();
+      } else {
+        location.assign(target.href);
+      }
     } catch (error) {
       status(error instanceof Error ? error.message : 'Testimoni gagal disimpan. Silakan coba lagi.');
     } finally {
