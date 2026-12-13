@@ -21,9 +21,9 @@ class TestimonialController extends Controller
             ->latest('id')
             ->paginate(18)->withQueryString();
 
-        $hasWatermark = TestimonialWatermark::query()->whereKey(TestimonialWatermark::GLOBAL_ID)->exists();
+        $watermark = TestimonialWatermark::query()->find(TestimonialWatermark::GLOBAL_ID, ['id', 'opacity']);
 
-        return view('testimonials.index', compact('testimonials', 'hasWatermark'));
+        return view('testimonials.index', compact('testimonials', 'watermark'));
     }
 
     public function store(Request $request, Transaction $transaction, TestimonialPhoto $photos)
@@ -74,9 +74,9 @@ class TestimonialController extends Controller
         $image = $testimonial->newQuery()->whereKey($testimonial->id)->first([$column, 'show_watermark']);
         abort_if($image === null, 404);
         $watermark = $size === 'thumb' && $image->show_watermark
-            ? TestimonialWatermark::query()->whereKey(TestimonialWatermark::GLOBAL_ID)->value('image') : null;
+            ? TestimonialWatermark::query()->find(TestimonialWatermark::GLOBAL_ID, ['image', 'opacity']) : null;
 
-        return $photos->response($image->$column, $watermark);
+        return $photos->response($image->$column, $watermark?->image, $watermark?->opacity ?? 100);
     }
 
     public function destroy(Testimonial $testimonial)

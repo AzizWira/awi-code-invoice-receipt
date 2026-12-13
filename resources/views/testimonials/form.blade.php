@@ -11,6 +11,12 @@
             <div><h1>{{ $testimonial->title ?: 'Edit Testimoni' }}</h1>
             <a href="{{ route('transactions.show', $transaction) }}">{{ $transaction->project_name }}</a></div>
         </div>
+        <dl class="detail-list">
+            <dt>Dibuat</dt>
+            <dd><time datetime="{{ $testimonial->created_at->toIso8601String() }}">{{ $testimonial->created_at->translatedFormat('j M Y, H:i') }}</time></dd>
+            <dt>Terakhir diperbarui</dt>
+            <dd><time datetime="{{ $testimonial->updated_at->toIso8601String() }}">{{ $testimonial->updated_at->translatedFormat('j M Y, H:i') }}</time></dd>
+        </dl>
         @include('testimonials.editor')
     </section>
 @endsection

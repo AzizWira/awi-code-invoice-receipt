@@ -19,7 +19,7 @@ class PublicTestimonialController extends Controller
 
         $visible = Testimonial::visible();
         $services = (clone $visible)->distinct()->orderBy('service_label')->pluck('service_label');
-        $results = $visible->select('route_key', 'title', 'description', 'service_label', 'photo_width', 'photo_height')
+        $results = $visible->select('route_key', 'title', 'description', 'service_label', 'photo_width', 'photo_height', 'created_at', 'updated_at')
             ->when($service !== '', fn (Builder $query) => $query->where('service_label', $service))
             ->when($search !== '', function (Builder $query) use ($search): void {
                 $pattern = '%'.strtr($search, ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
@@ -28,7 +28,7 @@ class PublicTestimonialController extends Controller
                     ->orWhereRaw("LOWER(description) LIKE LOWER(?) ESCAPE '!'", [$pattern])
                     ->orWhereRaw("LOWER(service_label) LIKE LOWER(?) ESCAPE '!'", [$pattern]));
             })
-            ->orderByDesc('published_at')->orderByDesc('id')->paginate(12);
+            ->orderByDesc('published_at')->orderByDesc('id')->paginate(15);
 
         return response()->json([
             'services' => $services,
@@ -45,8 +45,8 @@ class PublicTestimonialController extends Controller
         $image = Testimonial::visible()->where('route_key', $key)->first([$column, 'show_watermark']);
         abort_if($image === null, 404);
         $watermark = $image->show_watermark
-            ? TestimonialWatermark::query()->whereKey(TestimonialWatermark::GLOBAL_ID)->value('image') : null;
+            ? TestimonialWatermark::query()->find(TestimonialWatermark::GLOBAL_ID, ['image', 'opacity']) : null;
 
-        return $photos->response($image->$column, $watermark);
+        return $photos->response($image->$column, $watermark?->image, $watermark?->opacity ?? 100);
     }
 }

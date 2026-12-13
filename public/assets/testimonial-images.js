@@ -39,25 +39,38 @@ if (watermark) {
   const input = watermark.querySelector('[data-watermark-file]');
   const error = watermark.querySelector('[data-watermark-error]');
   const button = watermark.querySelector('[type=submit]');
+  const opacity = watermark.elements.opacity;
+  const opacityValue = watermark.querySelector('[data-watermark-opacity]');
+  const preview = document.querySelector('[data-watermark-preview]');
+  const updatePreview = () => {
+    opacityValue.value = opacity.value + '%';
+    if (preview) preview.style.opacity = Number(opacity.value) / 100;
+  };
+  opacity.addEventListener('input', updatePreview);
+  updatePreview();
 
   watermark.addEventListener('submit', async event => {
     event.preventDefault();
-    if (!input.files[0] || button.disabled) return;
+    if (button.disabled) return;
     button.disabled = true;
     error.hidden = true;
     let navigating = false;
     try {
-      const image = await openUpload(input.files[0], watermark);
-      const scale = Math.min(1, 1200 / Math.max(image.naturalWidth, image.naturalHeight));
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
-      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
-      canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
       const data = new FormData(watermark);
-      data.set('photo', await webp(canvas, 0.95), 'watermark.webp');
+      if (input.files[0]) {
+        const image = await openUpload(input.files[0], watermark);
+        const scale = Math.min(1, 1200 / Math.max(image.naturalWidth, image.naturalHeight));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+        canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+        canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+        data.set('photo', await webp(canvas, 0.95), 'watermark.webp');
+      }
       const response = await fetch(watermark.action, { method: 'POST', body: data, headers: { Accept: 'application/json' } });
       const result = await response.json().catch(() => ({}));
-      if (!response.ok || !result.redirect) throw new Error(result.errors?.photo?.[0] || 'Watermark gagal disimpan.');
+      if (!response.ok || !result.redirect) {
+        throw new Error(result.errors?.photo?.[0] || result.errors?.opacity?.[0] || 'Watermark gagal disimpan.');
+      }
       navigating = true;
       location.assign(result.redirect);
     } catch (failure) {

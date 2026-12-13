@@ -55,4 +55,15 @@
 .admin-testimonial .card-pad { overflow-wrap: anywhere; }
 .work-status-form input[type="number"] { width: 105px; }
 .watermark-preview { width: min(240px, 100%); max-height: 112px; object-fit: contain; object-position: left; }
+[data-watermark-preview] { display: block; width: 78px; object-position: center; }
+.watermark-sample {
+  display: grid;
+  place-items: center;
+  width: min(220px, 100%);
+  min-height: 126px;
+  border: 1px solid var(--line, #d1d5db);
+  border-radius: 9px;
+  background: repeating-conic-gradient(#b7b7ba 0% 25%, #efedf0 0% 50%) 0 0 / 18px 18px;
+}
+.watermark-opacity { max-width: 420px; }
 [data-watermark-error][hidden] { display: none; }

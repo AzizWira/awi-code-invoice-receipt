@@ -27,10 +27,10 @@ class TestimonialPhoto
         return base64_encode($this->encode($this->fit($this->decode($upload), 1200), 94));
     }
 
-    public function response(string $encoded, ?string $watermark = null): Response
+    public function response(string $encoded, ?string $watermark = null, int $opacity = 100): Response
     {
         $bytes = base64_decode($encoded, true);
-        if ($watermark !== null) {
+        if ($watermark !== null && $opacity > 0) {
             $base = imagecreatefromstring($bytes);
             $logo = imagecreatefromstring(base64_decode($watermark, true));
             $scale = min(
@@ -41,9 +41,24 @@ class TestimonialPhoto
             $height = max(1, (int) round(imagesy($logo) * $scale));
             $left = intdiv(imagesx($base) - $width, 2);
             $top = intdiv(imagesy($base) - $height, 2);
+            $stamp = imagescale($logo, $width, $height);
+            if ($opacity < 100) {
+                imagealphablending($stamp, false);
+                $factor = $opacity / 100;
+                for ($y = 0; $y < $height; $y++) {
+                    for ($x = 0; $x < $width; $x++) {
+                        $pixel = imagecolorat($stamp, $x, $y);
+                        $alpha = ($pixel >> 24) & 127;
+                        if ($alpha < 127) {
+                            $alpha = 127 - (int) round((127 - $alpha) * $factor);
+                            imagesetpixel($stamp, $x, $y, ($alpha << 24) | ($pixel & 0xffffff));
+                        }
+                    }
+                }
+            }
 
             imagealphablending($base, true);
-            imagecopyresampled($base, $logo, $left, $top, 0, 0, $width, $height, imagesx($logo), imagesy($logo));
+            imagecopy($base, $stamp, $left, $top, 0, 0, $width, $height);
             $bytes = $this->encode($base, 88);
         }
 

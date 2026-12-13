@@ -5,10 +5,10 @@
     <a class="btn btn-ghost" href="https://testimoni.awicode.com" target="_blank" rel="noopener">Buka Galeri</a>
 @endsection
 @push('head')
-    <link rel="stylesheet" href="{{ asset('assets/testimonials.css') }}?v=2">
+    <link rel="stylesheet" href="{{ asset('assets/testimonials.css') }}?v=4">
 @endpush
 @push('scripts')
-    <script type="module" src="{{ asset('assets/testimonial-images.js') }}?v=2"></script>
+    <script type="module" src="{{ asset('assets/testimonial-images.js') }}?v=4"></script>
 @endpush
 
 @section('content')
@@ -20,19 +20,27 @@
     </div>
     <section class="card card-pad stack-form">
         <div class="section-title"><div><h2>Watermark galeri</h2><p>Dipakai otomatis pada foto yang mengaktifkan watermark.</p></div></div>
-        @if($hasWatermark)
-            <img class="watermark-preview" src="{{ route('testimonials.watermark.show') }}" alt="Watermark aktif">
+        @if($watermark)
+            <div class="watermark-sample">
+                <img class="watermark-preview" src="{{ route('testimonials.watermark.show') }}" alt="Pratinjau watermark galeri" data-watermark-preview>
+            </div>
         @endif
         <form method="POST" action="{{ route('testimonials.watermark.update') }}" class="stack-form" data-watermark-editor data-preview-url="{{ route('testimonials.image-preview') }}">
             @csrf
-            <label class="field"><span>{{ $hasWatermark ? 'Ganti watermark' : 'Unggah watermark' }}</span>
-                <input type="file" accept="image/*,.heic,.heif,.tif,.tiff,.psd,.jp2,.jxl,.tga,.dds" data-watermark-file required>
+            <label class="field"><span>{{ $watermark ? 'Ganti watermark' : 'Unggah watermark' }}</span>
+                <input type="file" accept="image/*,.heic,.heif,.tif,.tiff,.psd,.jp2,.jxl,.tga,.dds" data-watermark-file @required(!$watermark)>
                 <small>Gunakan gambar transparan untuk menampilkan logo saja.</small>
+            </label>
+            <label class="field watermark-opacity"><span>Opasitas watermark</span>
+                <span class="slider-row">
+                    <input id="watermark-opacity" name="opacity" type="range" min="0" max="100" step="1" value="{{ $watermark?->opacity ?? \App\Models\TestimonialWatermark::DEFAULT_OPACITY }}">
+                    <output class="slider-value" for="watermark-opacity" data-watermark-opacity>{{ $watermark?->opacity ?? \App\Models\TestimonialWatermark::DEFAULT_OPACITY }}%</output>
+                </span>
             </label>
             <p class="alert alert-danger" role="alert" data-watermark-error hidden></p>
             <div class="button-row"><button class="btn btn-primary" type="submit" disabled>Simpan Watermark</button></div>
         </form>
-        @if($hasWatermark)
+        @if($watermark)
             <form method="POST" action="{{ route('testimonials.watermark.destroy') }}" data-submit-lock>
                 @csrf
                 @method('DELETE')

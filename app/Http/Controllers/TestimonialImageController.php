@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\TestimonialWatermark;
 use App\Services\TestimonialPhoto;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class TestimonialImageController extends Controller
@@ -70,12 +71,24 @@ class TestimonialImageController extends Controller
     public function updateWatermark(Request $request, TestimonialPhoto $photos)
     {
         $data = $request->validate([
-            'photo' => ['required', 'file', 'mimes:webp', 'max:1800', 'dimensions:min_width=1,min_height=1,max_width=1800,max_height=1800'],
+            'photo' => ['nullable', 'file', 'mimes:webp', 'max:1800', 'dimensions:min_width=1,min_height=1,max_width=1800,max_height=1800'],
+            'opacity' => ['required', 'integer', 'between:0,100'],
         ]);
-        $image = $photos->watermark($data['photo']);
-        TestimonialWatermark::query()->upsert(
-            [['id' => TestimonialWatermark::GLOBAL_ID, 'image' => $image]], ['id'], ['image'],
-        );
+        if (isset($data['photo'])) {
+            TestimonialWatermark::query()->upsert([[
+                'id' => TestimonialWatermark::GLOBAL_ID,
+                'image' => $photos->watermark($data['photo']),
+                'opacity' => $data['opacity'],
+            ]], ['id'], ['image', 'opacity']);
+        } else {
+            DB::transaction(function () use ($data): void {
+                $watermark = TestimonialWatermark::query()->lockForUpdate()->find(TestimonialWatermark::GLOBAL_ID, ['id', 'opacity']);
+                if (!$watermark) {
+                    throw ValidationException::withMessages(['photo' => 'Pilih gambar watermark terlebih dahulu.']);
+                }
+                $watermark->update(['opacity' => $data['opacity']]);
+            });
+        }
 
         $request->session()->flash('success', 'Watermark disimpan.');
         return response()->json(['redirect' => route('testimonials.index')]);
